@@ -1,0 +1,41 @@
+name: build
+on:
+  workflow_dispatch:
+  push:
+    branches: [ master, main ]
+
+jobs:
+  plugin_build:
+    runs-on: ubuntu-latest
+    container:
+      image: devkitpro/devkita64:latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+
+      - name: install toolchain
+        run: |
+          apt-get update
+          apt-get install -y curl gcc libssl-dev cmake pkg-config git
+          curl https://sh.rustup.rs -sSf | sh -s -- -y --profile minimal
+          . "$HOME/.cargo/env"
+          cargo install cargo-skyline
+          cargo skyline update-std
+
+      - name: build
+        run: |
+          . "$HOME/.cargo/env"
+          export PATH=$PATH:/opt/devkitpro/devkitA64/bin
+          cargo skyline build --release --no-default-features
+
+      - name: package
+        run: |
+          mkdir -p arcropolis-package/atmosphere/contents/01006a800016e000/romfs/skyline/plugins/
+          find ./target/ -name '*.nro'
+          cp $(find ./target/ -name '*.nro') arcropolis-package/atmosphere/contents/01006a800016e000/romfs/skyline/plugins/
+
+      - name: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: arcropolis
+          path: arcropolis-package
